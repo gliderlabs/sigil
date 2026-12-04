@@ -164,6 +164,30 @@ Here are a few examples:
 * `{{ file "example.txt" | replace "old" "new" }}`
 * `{{ json "file.json" | pointer "/Widgets/0/Name" }}`
 
+#### Limiting functions
+
+Use the `--allow-functions` flag to render a template with only the listed
+builtins. Using any other builtin is an error. Functions from Go's template
+package are always available.
+
+```shell
+sigil --allow-functions default,split,join -f config.tmpl var1=foo
+```
+
+#### Limiting file access
+
+Use the `--root` flag to limit functions such as `include`, `file` and `json` to
+the files in a directory. Paths are relative to that directory. Absolute paths,
+paths outside of the directory and symlinks are errors. The template passed with
+`-f` can be in another directory.
+
+The `sh` and `httpget` functions are not limited by `--root`. Use
+`--allow-functions` to turn them off.
+
+```shell
+sigil --root ./partials -f config.tmpl var1=foo
+```
+
 ### Conditionals
 
 * `{{ if expr }} true {{ end }}`

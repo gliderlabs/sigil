@@ -39,6 +39,19 @@ type NamedReader struct {
 	Name string
 }
 
+type opaqueReader struct {
+	reader io.Reader
+}
+
+func (r opaqueReader) Read(p []byte) (int, error) {
+	return r.reader.Read(p)
+}
+
+// NewNamedReader returns a NamedReader that only exposes the Read method of the reader to templates
+func NewNamedReader(reader io.Reader, name string) NamedReader {
+	return NamedReader{Reader: opaqueReader{reader: reader}, Name: name}
+}
+
 func String(in interface{}) (string, string, bool) {
 	switch obj := in.(type) {
 	case string:
@@ -63,6 +76,21 @@ func Register(fm template.FuncMap) {
 	}
 }
 
+// AllowFunctions removes every registered function that is not named. Functions built into
+// text/template are always available.
+func AllowFunctions(names []string) error {
+	allowed := template.FuncMap{}
+	for _, name := range names {
+		fn, ok := fnMap[name]
+		if !ok {
+			return fmt.Errorf("unknown function: %q", name)
+		}
+		allowed[name] = fn
+	}
+	fnMap = allowed
+	return nil
+}
+
 func PushPath(path string) {
 	TemplatePath = append([]string{path}, TemplatePath...)
 }
@@ -72,6 +100,9 @@ func PopPath() {
 }
 
 func LookPath(file string) (string, error) {
+	if templateRoot != nil {
+		return lookRootPath(file)
+	}
 	if strings.HasPrefix(file, "/") {
 		if fileExists(file) {
 			return file, nil

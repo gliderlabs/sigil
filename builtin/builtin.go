@@ -99,7 +99,7 @@ func HttpGet(in interface{}) (interface{}, error) {
 	if err != nil {
 		return "", err
 	}
-	return sigil.NamedReader{resp.Body, "<" + in_ + ">"}, nil
+	return sigil.NewNamedReader(resp.Body, "<"+in_+">"), nil
 }
 
 func JoinKv(sep string, in interface{}) ([]interface{}, error) {
@@ -261,7 +261,7 @@ func read(file interface{}) ([]byte, error) {
 	if err != nil {
 		return []byte{}, err
 	}
-	data, err := os.ReadFile(filepath)
+	data, err := sigil.ReadFile(filepath)
 	if err != nil {
 		return []byte{}, err
 	}
@@ -437,7 +437,7 @@ func Include(filename string, args ...interface{}) (interface{}, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := os.ReadFile(path)
+	data, err := sigil.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -484,11 +484,7 @@ func Exists(in interface{}) (bool, error) {
 	if !ok {
 		return false, fmt.Errorf("exists must be given a string")
 	}
-	_, err := sigil.LookPath(filename)
-	if err != nil {
-		return false, nil
-	}
-	return true, nil
+	return sigil.Exists(filename)
 }
 
 func Dir(in interface{}) ([]interface{}, error) {
@@ -497,7 +493,7 @@ func Dir(in interface{}) ([]interface{}, error) {
 		return nil, fmt.Errorf("dir must be given a string")
 	}
 	var files []interface{}
-	dir, err := os.ReadDir(path)
+	dir, err := sigil.ReadDir(path)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +509,7 @@ func Dirs(in interface{}) ([]interface{}, error) {
 		return nil, fmt.Errorf("dirs must be given a string")
 	}
 	var dirs []interface{}
-	dir, err := os.ReadDir(path)
+	dir, err := sigil.ReadDir(path)
 	if err != nil {
 		return nil, err
 	}
@@ -531,7 +527,7 @@ func Files(in interface{}) ([]interface{}, error) {
 		return nil, fmt.Errorf("files must be given a string")
 	}
 	var files []interface{}
-	dir, err := os.ReadDir(path)
+	dir, err := sigil.ReadDir(path)
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +554,7 @@ func Uniq(in ...[]interface{}) []interface{} {
 }
 
 func Stdin() (interface{}, error) {
-	return sigil.NamedReader{os.Stdin, "<stdin>"}, nil
+	return sigil.NewNamedReader(os.Stdin, "<stdin>"), nil
 }
 
 func Append(item interface{}, items []interface{}) []interface{} {
