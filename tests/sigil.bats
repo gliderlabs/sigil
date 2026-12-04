@@ -386,3 +386,101 @@ EOF
   rm -f "$varsfile" "$tmplfile"
   [[ "$result" == "Hello, Jeff" ]]
 }
+
+create_root() {
+  ROOT="$(mktemp -d)"
+  mkdir -p "$ROOT/files/sub"
+  echo -n "outside" >"$ROOT/outside.txt"
+  echo -n '{"key":"value"}' >"$ROOT/files/data.json"
+  echo -n "key: value" >"$ROOT/files/data.yaml"
+  echo -n "aGVsbG8=" >"$ROOT/files/encoded.txt"
+  echo -n 'Hello, {{ $name }}' >"$ROOT/files/hello.tmpl"
+  echo -n '{{ include "name.tmpl" }}' >"$ROOT/files/sub/outer.tmpl"
+  echo -n 'nested' >"$ROOT/files/sub/name.tmpl"
+}
+
+@test "allow-functions with allowed function" {
+  result=$($SIGIL --allow-functions upper,default -i '{{ $name | default "jeff" | upper }}')
+  [[ "$result" == "JEFF" ]]
+}
+
+@test "allow-functions with other function fails" {
+  run $SIGIL --allow-functions upper -i '{{ lower "JEFF" }}'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *'function "lower" not defined'* ]]
+}
+
+@test "allow-functions applies to rendered templates" {
+  run $SIGIL --allow-functions render,upper -i '{{ render "{{ lower \"JEFF\" }}" }}'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *'function "lower" not defined'* ]]
+}
+
+@test "allow-functions applies to included templates" {
+  create_root
+  echo -n '{{ lower "JEFF" }}' >"$ROOT/files/lower.tmpl"
+  run $SIGIL --allow-functions include --root "$ROOT/files" -i '{{ include "lower.tmpl" }}'
+  rm -rf "$ROOT"
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *'function "lower" not defined'* ]]
+}
+
+@test "allow-functions with empty list" {
+  result=$($SIGIL --allow-functions "" -i '{{ printf "%s" "ok" }}')
+  [[ "$result" == "ok" ]]
+  run $SIGIL --allow-functions "" -i '{{ upper "jeff" }}'
+  [[ "$status" -ne 0 ]]
+}
+
+@test "allow-functions with unknown function fails" {
+  run $SIGIL --allow-functions upper,unknown -i 'Hello'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *'unknown function: "unknown"'* ]]
+}
+
+@test "root allows files in the directory" {
+  create_root
+  result=$($SIGIL --root "$ROOT/files" -i '{{ include "hello.tmpl" "name=Jeff" }},{{ include "sub/outer.tmpl" }},{{ file "data.json" }},{{ text "data.yaml" }},{{ json "data.json" | pointer "/key" }},{{ yaml "data.yaml" | pointer "/key" }},{{ base64enc "data.yaml" }},{{ base64dec "encoded.txt" }},{{ exists "data.json" }},{{ exists "missing" }},{{ dirs "." | join "+" }},{{ files "sub" | join "+" }},{{ dir "sub" | join "+" }}')
+  rm -rf "$ROOT"
+  [[ "$result" == 'Hello, Jeff,nested,{"key":"value"},key: value,value,value,a2V5OiB2YWx1ZQ==,hello,true,false,sub,name.tmpl+outer.tmpl,name.tmpl+outer.tmpl' ]]
+}
+
+@test "root rejects other paths for every file function" {
+  create_root
+  ln -s data.json "$ROOT/files/link"
+  for function in include file text json yaml base64enc base64dec exists dir dirs files; do
+    for path in "../outside.txt" "$ROOT/outside.txt" "$ROOT/files/data.json" "link"; do
+      run $SIGIL --root "$ROOT/files" -i "{{ $function \"$path\" }}"
+      echo "$function $path: $status $output"
+      [[ "$status" -ne 0 ]]
+    done
+  done
+  rm -rf "$ROOT"
+}
+
+@test "root ignores SIGIL_PATH and the template directory" {
+  create_root
+  echo -n '{{ file "outside.txt" }}' >"$ROOT/main.tmpl"
+  SIGIL_PATH="$ROOT" run $SIGIL --root "$ROOT/files" -f "$ROOT/main.tmpl"
+  rm -rf "$ROOT"
+  [[ "$status" -ne 0 ]]
+}
+
+@test "root with a missing directory fails" {
+  run $SIGIL --root "" -i 'Hello'
+  [[ "$status" -ne 0 ]]
+  run $SIGIL --root /nonexistent -i 'Hello'
+  [[ "$status" -ne 0 ]]
+}
+
+@test "file functions read any path without root" {
+  create_root
+  result=$($SIGIL -i "{{ file \"$ROOT/outside.txt\" }}")
+  rm -rf "$ROOT"
+  [[ "$result" == "outside" ]]
+}
+
+@test "stdin only exposes reading" {
+  run bash -c "echo hello | $SIGIL -i '{{ (stdin).Reader.Fd }}'"
+  [[ "$status" -ne 0 ]]
+}

@@ -20,6 +20,8 @@ var (
 	inPlace   = flag.Bool("in-place", false, "write output back to the file specified by -f")
 	varsFiles = flag.StringArrayP("vars-file", "V", []string{}, "load variables from a file (JSON, YAML, or env format)")
 	posix     = flag.BoolP("posix", "p", false, "preprocess with POSIX variable expansion")
+	allowed   = flag.StringSlice("allow-functions", []string{}, "comma-separated list of the only functions templates may use")
+	root      = flag.String("root", "", "limit template functions to files in this directory")
 	version   = flag.BoolP("version", "v", false, "prints version")
 )
 
@@ -122,6 +124,18 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if flag.CommandLine.Changed("allow-functions") {
+		if err := sigil.AllowFunctions(*allowed); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if flag.CommandLine.Changed("root") {
+		if err := sigil.SetRoot(*root); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 	render, err := sigil.Execute(tmpl, vars, name)
 	if err != nil {
