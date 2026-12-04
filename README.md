@@ -44,7 +44,8 @@ among other features allows default values or enforces required values:
 * `${variable:?}` - fails when not set
 
 Environment variables are also available as POSIX style variables. This makes
-Sigil great for quick and simple string interpolation.
+Sigil great for quick and simple string interpolation. Use the `--allow-env` flag
+to [limit which ones](#limiting-environment-variables) templates can read.
 
 #### Template style
 
@@ -187,6 +188,26 @@ The `sh` and `httpget` functions are not limited by `--root`. Use
 ```shell
 sigil --root ./partials -f config.tmpl var1=foo
 ```
+
+#### Limiting environment variables
+
+Use the `--allow-env` flag to render a template with only the listed environment
+variables. Entries are names or glob patterns. Other environment variables are
+treated as unset. Variables passed as arguments or with `--vars-file` are always
+available.
+
+```shell
+sigil --allow-env 'HOSTNAME,APP_*' -p -f config.tmpl var1=foo
+```
+
+The `PATH` variable is always available. The `httpget` function keeps using the
+proxy set in the environment, but templates cannot read the proxy variables unless
+they are listed. Any other variable that `httpget` or commands run by `sh` need,
+such as `SSL_CERT_FILE` or `HOME`, must be listed.
+
+On Linux, templates can still read the original environment from `/proc`. For
+untrusted templates, also use `--root` to limit file access and
+`--allow-functions` to turn off `sh`.
 
 ### Conditionals
 

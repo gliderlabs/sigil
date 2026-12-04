@@ -518,3 +518,72 @@ create_root_links() {
   done
   rm -rf "$ROOT"
 }
+
+@test "allow-env with POSIX variables" {
+  export APP_NAME=sigil APP_PORT=80 OTHER=other SECRET=hunter2
+  result=$($SIGIL --allow-env 'OTHER,APP_*' -p -i '$APP_NAME,$APP_PORT,$OTHER,$SECRET,${SECRET:-default}')
+  [[ "$result" == "sigil,80,other,,default" ]]
+}
+
+@test "allow-env with var function" {
+  export APP_NAME=sigil SECRET=hunter2
+  result=$($SIGIL --allow-env APP_NAME -i '{{ var "APP_NAME" }},{{ var "SECRET" }}')
+  [[ "$result" == "sigil," ]]
+}
+
+@test "allow-env can be repeated" {
+  export ONE=1 TWO=2 SECRET=hunter2
+  result=$($SIGIL --allow-env ONE --allow-env TWO -p -i '$ONE,$TWO,$SECRET')
+  [[ "$result" == "1,2," ]]
+}
+
+@test "allow-env fails for required variable that is not allowed" {
+  export SECRET=hunter2
+  run $SIGIL --allow-env APP_NAME -p -i '${SECRET:?}'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" != *"hunter2"* ]]
+}
+
+@test "allow-env applies to shell commands" {
+  export APP_NAME=sigil SECRET=hunter2
+  run $SIGIL --allow-env APP_NAME -i '{{ sh "env" }}'
+  [[ "$status" -eq 0 ]]
+  [[ "$output" == *"APP_NAME=sigil"* ]]
+  [[ "$output" != *"hunter2"* ]]
+}
+
+@test "allow-env applies to included and rendered templates" {
+  export SECRET=hunter2
+  create_root
+  echo -n '[{{ var "SECRET" }}]' >"$ROOT/files/secret.tmpl"
+  result=$($SIGIL --allow-env "" --root "$ROOT/files" -i '{{ include "secret.tmpl" }}{{ file "secret.tmpl" | render }}')
+  rm -rf "$ROOT"
+  [[ "$result" == "[][]" ]]
+}
+
+@test "allow-env with empty list keeps PATH and passed variables" {
+  export SECRET=hunter2
+  result=$($SIGIL --allow-env "" -p -i '$name,$SECRET,$PATH' name=Jeff)
+  [[ "$result" == "Jeff,,$PATH" ]]
+}
+
+@test "allow-env keeps the proxy for httpget only" {
+  export HTTP_PROXY=http://127.0.0.1:1 NO_PROXY= no_proxy=
+  result=$($SIGIL --allow-env "" -i '[{{ var "HTTP_PROXY" }}]')
+  [[ "$result" == "[]" ]]
+  run $SIGIL --allow-env "" -i '{{ httpget "http://example.invalid/" }}'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *"proxyconnect"* ]]
+}
+
+@test "allow-env with invalid pattern fails" {
+  run $SIGIL --allow-env 'APP_[' -i 'Hello'
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *'invalid environment variable pattern "APP_["'* ]]
+}
+
+@test "environment variables are available without allow-env" {
+  export SECRET=hunter2
+  result=$($SIGIL -p -i '$SECRET,{{ var "SECRET" }}')
+  [[ "$result" == "hunter2,hunter2" ]]
+}

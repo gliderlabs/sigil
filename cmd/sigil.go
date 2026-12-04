@@ -21,6 +21,7 @@ var (
 	varsFiles = flag.StringArrayP("vars-file", "V", []string{}, "load variables from a file (JSON, YAML, or env format)")
 	posix     = flag.BoolP("posix", "p", false, "preprocess with POSIX variable expansion")
 	allowed   = flag.StringSlice("allow-functions", []string{}, "comma-separated list of the only functions templates may use")
+	allowEnv  = flag.StringSlice("allow-env", []string{}, "comma-separated list of the only environment variables templates may use")
 	root      = flag.String("root", "", "limit template functions to files in this directory")
 	version   = flag.BoolP("version", "v", false, "prints version")
 )
@@ -127,6 +128,12 @@ func main() {
 	}
 	if flag.CommandLine.Changed("allow-functions") {
 		if err := sigil.AllowFunctions(*allowed); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if flag.CommandLine.Changed("allow-env") {
+		if err := sigil.AllowEnv(*allowEnv); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
