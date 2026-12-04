@@ -2,5 +2,9 @@ source 'https://rubygems.org'
 
 ruby file: ".ruby-version"
 
+# used by package_cloud, not a default gem since ruby 4.0
+gem "benchmark"
 gem "fpm"
 gem "package_cloud"
+# older releases pin a vulnerable version of mustache
+gem "pleaserun", ">= 0.0.35"
