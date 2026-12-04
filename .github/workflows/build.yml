@@ -41,6 +41,38 @@ jobs:
             make .env.docker release-in-docker release-packagecloud-in-docker
           fi
 
+  package-check:
+    name: package-check
+    runs-on: ubuntu-22.04
+    env:
+      CI_BRANCH: release
+      VERSION: 0.0.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "go.mod"
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+          working-directory: .github
+      - name: Build Debian Packages
+        run: |
+          bundle exec make build/deb/gliderlabs-sigil_${VERSION}_amd64.deb
+          bundle exec make build/deb/gliderlabs-sigil_${VERSION}_arm64.deb
+        env:
+          BUNDLE_GEMFILE: .github/Gemfile
+      - name: Check Debian Packages
+        run: |
+          dpkg-deb --info build/deb/gliderlabs-sigil_${VERSION}_amd64.deb
+          dpkg-deb --info build/deb/gliderlabs-sigil_${VERSION}_arm64.deb
+      - name: Check package_cloud
+        run: bundle exec package_cloud version
+        env:
+          BUNDLE_GEMFILE: .github/Gemfile
+
   binary-check:
     name: binary-check
     runs-on: ubuntu-22.04

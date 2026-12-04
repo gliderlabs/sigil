@@ -53,7 +53,7 @@ build: prebuild
 	@$(MAKE) build/deb/$(NAME)_$(VERSION)_arm64.deb
 
 build-docker-image:
-	docker build --rm -q -f Dockerfile -t $(IMAGE_NAME):build .
+	docker build --rm -q --build-arg RUBY_VERSION=$(shell cat .github/.ruby-version) -f Dockerfile -t $(IMAGE_NAME):build .
 
 $(targets): %-in-docker: .env.docker
 	docker run \
@@ -74,7 +74,7 @@ build/darwin/$(NAME):
 
 build/linux/$(NAME)-amd64:
 	mkdir -p build/linux
-	CGO_ENABLED=0 GOOS=linux go build -a -asmflags=-trimpath=/src -gcflags=-trimpath=/src \
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -asmflags=-trimpath=/src -gcflags=-trimpath=/src \
 										-ldflags "-s -w -X main.Version=$(VERSION)" \
 										-o build/linux/$(NAME)-amd64 cmd/sigil.go
 
