@@ -484,3 +484,37 @@ create_root() {
   run bash -c "echo hello | $SIGIL -i '{{ (stdin).Reader.Fd }}'"
   [[ "$status" -ne 0 ]]
 }
+
+create_root_links() {
+  create_root
+  ln -s data.json "$ROOT/files/inside-file"
+  ln -s ../outside.txt "$ROOT/files/outside-file"
+  ln -s sub "$ROOT/files/inside-dir"
+  ln -s .. "$ROOT/files/outside-dir"
+  ln -s missing "$ROOT/files/broken"
+}
+
+@test "root rejects symlinks for every file function" {
+  create_root_links
+  for function in include file text json yaml base64enc base64dec exists dir dirs files; do
+    for path in inside-file outside-file inside-dir outside-dir broken inside-dir/name.tmpl outside-dir/outside.txt; do
+      run $SIGIL --root "$ROOT/files" -i "{{ $function \"$path\" }}"
+      echo "$function $path: $status $output"
+      [[ "$status" -ne 0 ]]
+      [[ "$output" == *"symlinks are not allowed: ${path%%/*}"* ]]
+    done
+  done
+  rm -rf "$ROOT"
+}
+
+@test "root rejects listing a directory that contains a symlink" {
+  create_root
+  ln -s name.tmpl "$ROOT/files/sub/link"
+  for function in dir dirs files; do
+    run $SIGIL --root "$ROOT/files" -i "{{ $function \"sub\" }}"
+    echo "$function: $status $output"
+    [[ "$status" -ne 0 ]]
+    [[ "$output" == *"symlinks are not allowed: sub/link"* ]]
+  done
+  rm -rf "$ROOT"
+}
