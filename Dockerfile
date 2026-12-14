@@ -5,7 +5,7 @@ COPY .github/.ruby-version .github/Gemfile .github/Gemfile.lock /tmp/gems/
 
 RUN BUNDLE_FROZEN=true BUNDLE_GEMFILE=/tmp/gems/Gemfile bundle install
 
-FROM golang:1.27.4-bookworm
+FROM golang:1.27.5-bookworm
 
 # hadolint ignore=DL3027
 RUN apt-get update \
